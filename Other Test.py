@@ -159,6 +159,7 @@ for i in range(1, 10000):
 
 dataframe = pd.DataFrame(data=arrList, columns=columnNames)
 
+print(arrList)
 print(dataframe)
 
 dataframe.to_csv("Test Data.csv")

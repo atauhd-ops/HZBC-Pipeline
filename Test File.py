@@ -1,7 +1,9 @@
 import arxiv
 import pandas as pd
 
-def fetch_new_papers(existing_papers_csv="Tool Files/reviewPapers.csv", max_results=25):
+columnNames = ["Paper"]
+
+def fetch_new_papers(existing_papers_csv="Tool Files/reviewPapers.csv", max_results=50):
     # Load existing papers to avoid re-processing
     try:
         existing_df = pd.read_csv(existing_papers_csv)
@@ -35,3 +37,6 @@ def fetch_new_papers(existing_papers_csv="Tool Files/reviewPapers.csv", max_resu
 # Example usage
 papers_df = fetch_new_papers()
 print(f"Found {len(papers_df)} new candidate papers.")
+print(papers_df)
+
+papers_df.to_csv("New Paper.csv", index=False)
