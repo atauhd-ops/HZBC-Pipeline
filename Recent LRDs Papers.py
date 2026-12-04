@@ -5,22 +5,15 @@ import urllib.request
 import arxiv
 import pandas as pd
 
-# Strict regex patterns that require actual catalog numbers/designations (no prose words like "COSMOS-and")
 LRD_PATTERNS = [
-    # Direct LRD labels: LRD-1, LRD 12a, lrd_04
     r"\b(?:LRD|lrd)[-\s_]?\d+[a-zA-Z0-9\-]*\b",
-    # Survey + optional subfield + numeric/QSO/z ID:
-    # e.g. A2744-QSO1, Abell2744-QSO1, UNCOVER-20466, UNCOVER-A1, JADES-GS-z11-0, CEERS-1019, RUBIES-EGS-12345
     r"\b(?:Abell\s?2744|NGDEEP|A2744|CEERS|CAPERS|MoM|NX|JADES|UNCOVER|GLASS|RUBIES|COSMOS|PRIMER|SMACS|MACS|EGS|UDS|GOODS-[NS]|GND|GSD)"
     r"[-\s_](?:[A-Z]{1,3}[-\s_])?(?:QSO\d+|z\d+(?:[\.\-]\d+)?|[A-Z]\d+|\d{3,8}[a-zA-Z]?)\b",
-    # Generic catalog IDs in tables: ID-171973, Source-840065
     r"\b(?:ID|Source)[-\s_]?\d{4,8}\b",
-    # Coordinate-based names: e.g. J132216.25+052446.3
     r"\bJ\d{6}(?:\.\d+)?[+-]\d{6}(?:\.\d+)?\b",
 ]
 COMPILED_PATTERNS = [re.compile(p) for p in LRD_PATTERNS]
 
-# Common instrument/survey false positives
 IGNORE_EXACT = {
     "GOODS-N",
     "GOODS-S",
@@ -37,7 +30,6 @@ def extract_lrd_names_from_text(text: str) -> list[str]:
     for pattern in COMPILED_PATTERNS:
         for match in pattern.findall(clean):
             name = re.sub(r"\s+", "-", match.strip(".,;:()[]{}$"))
-            # Exclude 4-digit years (e.g., ID-2024, COSMOS-2025)
             if re.search(r"-(?:19|20)\d{2}$", name):
                 continue
             if name not in IGNORE_EXACT and len(name) >= 4:
@@ -93,7 +85,6 @@ def build_lrd_papers_table(
         published = result.published.strftime("%Y-%m-%d")
         pdf_url = result.pdf_url
 
-        # Check if the paper is genuinely about LRDs
         meta_lower = f"{title} {abstract}".lower()
         is_lrd = ("little red dot" in meta_lower) or bool(
             re.search(r"\blrds?\b", meta_lower)
