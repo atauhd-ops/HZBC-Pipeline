@@ -11,7 +11,7 @@ LRD_PATTERNS = [
     r"\b(?:LRD|lrd)[-\s_]?\d+[a-zA-Z0-9\-]*\b",
     # Survey + optional subfield + numeric/QSO/z ID:
     # e.g. A2744-QSO1, Abell2744-QSO1, UNCOVER-20466, UNCOVER-A1, JADES-GS-z11-0, CEERS-1019, RUBIES-EGS-12345
-    r"\b(?:Abell\s?2744|A2744|CEERS|JADES|UNCOVER|GLASS|RUBIES|COSMOS|PRIMER|SMACS|MACS|EGS|UDS|GOODS-[NS]|GND|GSD)"
+    r"\b(?:Abell\s?2744|NGDEEP|A2744|CEERS|CAPERS|MoM|NX|JADES|UNCOVER|GLASS|RUBIES|COSMOS|PRIMER|SMACS|MACS|EGS|UDS|GOODS-[NS]|GND|GSD)"
     r"[-\s_](?:[A-Z]{1,3}[-\s_])?(?:QSO\d+|z\d+(?:[\.\-]\d+)?|[A-Z]\d+|\d{3,8}[a-zA-Z]?)\b",
     # Generic catalog IDs in tables: ID-171973, Source-840065
     r"\b(?:ID|Source)[-\s_]?\d{4,8}\b",
