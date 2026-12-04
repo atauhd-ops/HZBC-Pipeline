@@ -89,8 +89,8 @@ def build_lrd_papers_table(
     for result in client.results(search):
         arxiv_id = result.get_short_id()
         title = " ".join(result.title.split())
-        published = result.published.strftime("%Y-%m-%d")
         abstract = " ".join(result.summary.split())
+        published = result.published.strftime("%Y-%m-%d")
         pdf_url = result.pdf_url
 
         # Check if the paper is genuinely about LRDs
@@ -116,7 +116,6 @@ def build_lrd_papers_table(
                 "arxiv_id": arxiv_id,
                 "title": title,
                 "published": published,
-                "abstract": abstract,
                 "pdf_url": pdf_url,
                 "LRD_Names": "; ".join(sorted(names)),
             }

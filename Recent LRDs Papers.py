@@ -1,74 +1,80 @@
 import io
-import os
 import re
 import tarfile
 import urllib.request
 import arxiv
 import pandas as pd
 
-# Regex patterns covering common JWST / LRD survey naming conventions
+# Strict regex patterns that require actual catalog numbers/designations (no prose words like "COSMOS-and")
 LRD_PATTERNS = [
+    # Direct LRD labels: LRD-1, LRD 12a, lrd_04
     r"\b(?:LRD|lrd)[-\s_]?\d+[a-zA-Z0-9\-]*\b",
-    r"\b(?:CEERS|JADES|UNCOVER|GLASS|RUBIES|COSMOS|PRIMER|SMACS|MACS|A2744|Abell\s?2744|EGS|UDS|GOODS-[NS]|GND|GSD)[-\s_](?:[A-Z]{1,4}[-\s_])?\d+(?:[\.\-]\d+)?[a-zA-Z]?\b",
-    r"\b(?:ID|Source)[-\s_]?\d{4,7}\b",  # Common catalog IDs in LRD sample tables
+    # Survey + optional subfield + numeric/QSO/z ID:
+    # e.g. A2744-QSO1, Abell2744-QSO1, UNCOVER-20466, UNCOVER-A1, JADES-GS-z11-0, CEERS-1019, RUBIES-EGS-12345
+    r"\b(?:Abell\s?2744|A2744|CEERS|JADES|UNCOVER|GLASS|RUBIES|COSMOS|PRIMER|SMACS|MACS|EGS|UDS|GOODS-[NS]|GND|GSD)"
+    r"[-\s_](?:[A-Z]{1,3}[-\s_])?(?:QSO\d+|z\d+(?:[\.\-]\d+)?|[A-Z]\d+|\d{3,8}[a-zA-Z]?)\b",
+    # Generic catalog IDs in tables: ID-171973, Source-840065
+    r"\b(?:ID|Source)[-\s_]?\d{4,8}\b",
+    # Coordinate-based names: e.g. J132216.25+052446.3
+    r"\bJ\d{6}(?:\.\d+)?[+-]\d{6}(?:\.\d+)?\b",
 ]
-
 COMPILED_PATTERNS = [re.compile(p) for p in LRD_PATTERNS]
 
-
-def extract_text_from_arxiv_source(result: arxiv.Result) -> str:
-    """Downloads the arXiv source tarball and extracts all .tex content."""
-    arxiv_id = result.get_short_id()
-    src_url = f"https://arxiv.org/e-print/{arxiv_id}"
-    req = urllib.request.Request(src_url, headers={"User-Agent": "Mozilla/5.0"})
-
-    with urllib.request.urlopen(req, timeout=20) as response:
-        raw_bytes = response.read()
-
-    tex_chunks = []
-    try:
-        with tarfile.open(fileobj=io.BytesIO(raw_bytes), mode="r:*") as tar:
-            for member in tar.getmembers():
-                if member.isfile() and member.name.endswith(".tex"):
-                    f = tar.extractfile(member)
-                    if f:
-                        tex_chunks.append(f.read().decode("utf-8", errors="ignore"))
-    except tarfile.ReadError:
-        # Sometimes single-file submissions are plain gzipped or raw .tex
-        tex_chunks.append(raw_bytes.decode("utf-8", errors="ignore"))
-
-    return "\n".join(tex_chunks)
+# Common instrument/survey false positives
+IGNORE_EXACT = {
+    "GOODS-N",
+    "GOODS-S",
+    "GTO-4540",
+}
 
 
-def extract_lrd_names(text: str) -> list[str]:
-    """Finds unique LRD/galaxy catalog identifiers in the paper text."""
-    # Remove LaTeX comments
-    clean_text = re.sub(r"(?<!\\)%.*", "", text)
+def extract_lrd_names_from_text(text: str) -> list[str]:
+    """Extracts clean LRD/galaxy catalog identifiers from text or LaTeX source."""
+    clean = re.sub(r"(?<!\\)%.*", "", text)  # Strip LaTeX comments
+    clean = clean.replace("$-$", "-").replace("~", " ")
 
     found = set()
     for pattern in COMPILED_PATTERNS:
-        for match in pattern.findall(clean_text):
-            cleaned = re.sub(r"\s+", "-", match.strip())
-            found.add(cleaned)
+        for match in pattern.findall(clean):
+            name = re.sub(r"\s+", "-", match.strip(".,;:()[]{}$"))
+            # Exclude 4-digit years (e.g., ID-2024, COSMOS-2025)
+            if re.search(r"-(?:19|20)\d{2}$", name):
+                continue
+            if name not in IGNORE_EXACT and len(name) >= 4:
+                found.add(name)
 
     return sorted(found)
 
 
-def fetch_papers_and_lrds(
-    existing_papers_csv="Tool Files/reviewPapers.csv",
-    output_csv="New_LRD_Papers.csv",
-    max_results=20,
-):
-    try:
-        existing_df = pd.read_csv(existing_papers_csv)
-        known_titles = set(existing_df["Title"].str.lower().str.strip())
-    except Exception:
-        known_titles = set()
+def fetch_tex_source(arxiv_id: str) -> str:
+    """Downloads the arXiv .tar.gz source in memory and extracts all .tex text."""
+    url = f"https://arxiv.org/e-print/{arxiv_id}"
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        raw = resp.read()
 
-    # Refined query specifically targeting Little Red Dots
+    chunks = []
+    try:
+        with tarfile.open(fileobj=io.BytesIO(raw), mode="r:*") as tar:
+            for member in tar.getmembers():
+                if member.isfile() and member.name.endswith(".tex"):
+                    f = tar.extractfile(member)
+                    if f:
+                        chunks.append(f.read().decode("utf-8", errors="ignore"))
+    except tarfile.ReadError:
+        chunks.append(raw.decode("utf-8", errors="ignore"))
+
+    return "\n".join(chunks)
+
+
+def build_lrd_papers_table(
+    output_csv: str = "New Paper.csv",
+    max_results: int = 50,
+    only_lrd_papers: bool = True,
+) -> pd.DataFrame:
+    """Queries arXiv, extracts LRD object names from LaTeX source, and saves the CSV."""
     query = (
-        'cat:astro-ph.GA AND (abs:"little red dot" OR abs:"little red dots" OR abs:"LRDs") '
-        'AND (abs:"black hole" OR abs:"AGN" OR abs:"quasar" OR abs:"JWST")'
+        'cat:astro-ph.GA AND (abs:"little red dot" OR abs:"little red dots" OR abs:"LRDs")'
     )
 
     search = arxiv.Search(
@@ -78,39 +84,51 @@ def fetch_papers_and_lrds(
     )
 
     client = arxiv.Client()
-    records = []
+    rows = []
 
     for result in client.results(search):
-        title_clean = result.title.strip()
-        if title_clean.lower() in known_titles:
+        arxiv_id = result.get_short_id()
+        title = " ".join(result.title.split())
+        abstract = " ".join(result.summary.split())
+        published = result.published.strftime("%Y-%m-%d")
+        pdf_url = result.pdf_url
+
+        # Check if the paper is genuinely about LRDs
+        meta_lower = f"{title} {abstract}".lower()
+        is_lrd = ("little red dot" in meta_lower) or bool(
+            re.search(r"\blrds?\b", meta_lower)
+        )
+
+        if only_lrd_papers and not is_lrd:
             continue
 
-        arxiv_id = result.get_short_id()
-        print(f"Processing {arxiv_id}: {title_clean}")
+        print(f"Fetching LaTeX source for {arxiv_id}...")
+        names = set(extract_lrd_names_from_text(f"{title}\n{abstract}"))
 
         try:
-            tex_content = extract_text_from_arxiv_source(result)
-            lrd_names = extract_lrd_names(tex_content)
+            tex = fetch_tex_source(arxiv_id)
+            names.update(extract_lrd_names_from_text(tex))
         except Exception as e:
-            print(f"  [Warning] Could not parse source for {arxiv_id}: {e}")
-            lrd_names = []
+            print(f"  Could not fetch source for {arxiv_id}: {e}")
 
-        records.append(
+        rows.append(
             {
-                "ArXiv_ID": arxiv_id,
-                "Title": title_clean,
-                "Published": result.published.strftime("%Y-%m-%d"),
-                "PDF_URL": result.pdf_url,
-                "LRD_Count": len(lrd_names),
-                "LRD_Names": "; ".join(lrd_names),
+                "arxiv_id": arxiv_id,
+                "title": title,
+                "published": published,
+                "pdf_url": pdf_url,
+                "LRD_Names": "; ".join(sorted(names)),
             }
         )
 
-    df = pd.DataFrame(records)
+    df = pd.DataFrame(
+        rows,
+        columns=["arxiv_id", "title", "published", "pdf_url", "LRD_Names"],
+    )
     df.to_csv(output_csv, index=False)
-    print(f"\nSaved {len(df)} papers to {output_csv}")
+    print(f"\nSaved {len(df)} rows to {output_csv}")
     return df
 
 
 if __name__ == "__main__":
-    fetch_papers_and_lrds(max_results=15)
+    build_lrd_papers_table(output_csv="Recent Papers.csv", max_results=50, only_lrd_papers=True)
