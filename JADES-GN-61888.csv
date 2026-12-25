@@ -1,4 +1,4 @@
-source_name,arxiv_id,published_date,url,in_recent_papers_csv,log_M_BH_Msun,log_M_BH_err_plus,log_M_BH_err_minus,method,notes
-JADES-GN-61888,2510.07376v1,2025-10,https://arxiv.org/html/2510.07376v1,No,6.86,+0.10,-0.11,Single-epoch virial BH mass estimate from broad H-alpha (FWHM = 1320 +/- 133 km/s),Explicit individual BH mass reported.
-JADES-GN-61888,2606.09726v1,2026-06,https://arxiv.org/html/2606.09726v1,No,Not explicitly listed in snippet,,,Single-epoch virial estimators referenced (LRD broad H-alpha-bolometric luminosity scaling sample),Compiled in the LRD broad H-alpha-bolometric luminosity scaling sample.
-JADES-GN-61888,2410.07340v1,2024-10,https://arxiv.org/html/2410.07340v1,No,Sample range 10^6 - 10^8 Msun,,,JADES DR3 NIRSpec broad-line AGN sample,Focuses on dust attenuation rather than reporting an individual M_BH in the abstract/table snippet.
+source_name,arxiv_id,published_date,url,log_M_BH_Msun,log_M_BH_err_plus,log_M_BH_err_minus,method,notes
+JADES-GN-61888,2510.07376v1,2025-10,https://arxiv.org/html/2510.07376v1,6.86,+0.10,-0.11,Single-epoch virial BH mass estimate from broad H-alpha (FWHM = 1320 +/- 133 km/s),Explicit individual BH mass reported.
+JADES-GN-61888,2606.09726v1,2026-06,https://arxiv.org/html/2606.09726v1,Not explicitly listed in snippet,,,Single-epoch virial estimators referenced (LRD broad H-alpha-bolometric luminosity scaling sample),Compiled in the LRD broad H-alpha-bolometric luminosity scaling sample.
+JADES-GN-61888,2410.07340v1,2024-10,https://arxiv.org/html/2410.07340v1,Sample range 10^6 - 10^8 Msun,,,JADES DR3 NIRSpec broad-line AGN sample,Focuses on dust attenuation rather than reporting an individual M_BH in the abstract/table snippet.
